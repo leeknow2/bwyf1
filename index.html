@@ -54,6 +54,22 @@ textarea{resize:vertical;min-height:68px;line-height:1.6}
 .tbl input:focus{outline:1px solid var(--accent);border-radius:2px}
 .half-label{font-size:11px;color:var(--muted);margin:10px 0 4px;font-weight:700}
 @media(max-width:600px){.form-row{grid-template-columns:1fr}}
+
+/* 미리보기 */
+#preview-area{display:none;background:white;border:2px solid var(--border);border-radius:10px;padding:32px 40px;font-family:'맑은 고딕',sans-serif;line-height:1.9;font-size:14px;margin-bottom:20px}
+#preview-area .doc-title{text-align:center;font-size:22px;font-weight:700;margin-bottom:6px}
+#preview-area .doc-dept{text-align:right;font-size:14px;color:var(--muted);margin-bottom:24px}
+#preview-area .sec-title{font-size:16px;font-weight:700;margin:20px 0 8px;color:var(--primary)}
+#preview-area .w-title{font-weight:700;margin:8px 0 2px}
+#preview-area .w-sub{color:var(--muted);margin-left:8px;font-size:13px;margin-bottom:2px}
+#preview-area .w-detail{margin-left:12px;margin-bottom:2px}
+#preview-area .w-detail b{font-weight:700}
+#preview-area .prev-tbl{width:100%;border-collapse:collapse;font-size:12px;margin:8px 0 16px;overflow-x:auto}
+#preview-area .prev-tbl th{background:var(--primary);color:white;padding:6px;text-align:center;border:1px solid #8aa;font-size:11px}
+#preview-area .prev-tbl th.sub{background:var(--accent)}
+#preview-area .prev-tbl th.light{background:#7a9bb5}
+#preview-area .prev-tbl td{border:1px solid #ccd;padding:5px 4px;text-align:center;font-size:12px}
+#preview-area .prev-tbl td.lbl{background:#eef2f8;font-weight:700;font-size:11px}
 </style>
 </head>
 <body>
@@ -117,7 +133,11 @@ textarea{resize:vertical;min-height:68px;line-height:1.6}
 
 </div>
 
+<!-- 미리보기 영역 -->
+<div id="preview-area"></div>
+
 <div class="bottom-bar">
+  <button class="btn btn-secondary" onclick="togglePreview()">👁 미리보기</button>
   <button class="btn btn-primary" onclick="downloadHWPX()">⬇ HWPX 파일 다운로드</button>
 </div>
 <div class="toast" id="toast"></div>
@@ -339,6 +359,99 @@ function collectData() {
   };
 }
 
+// ── 미리보기 ──────────────────────────────────────────────────
+function togglePreview() {
+  const area = document.getElementById('preview-area');
+  if(area.style.display==='block'){ area.style.display='none'; return; }
+  const d = collectData();
+  if(!d.dept||!d.month){ showToast('기관명과 보고 월을 입력해주세요',true); return; }
+  area.style.display='block';
+  area.innerHTML = buildPreviewHTML(d);
+  area.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function buildPreviewHTML(d) {
+  const CIRCLE=['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩'];
+  const KA=['가','나','다','라','마','바','사','아','자','차'];
+
+  const renderWorks = (works, isBiz) => works.map((w,i)=>{
+    const num = isBiz && works.length>1 ? `${KA[i]}.` : (CIRCLE[i]||`(${i+1})`);
+    return `
+      <div style="margin-bottom:12px">
+        <div class="w-title">${num} ${w.title}</div>
+        ${w.sub     ? `<div class="w-sub">➲ ${w.sub}</div>` : ''}
+        ${w.datetime? `<div class="w-detail">〇 <b>일시/장소:</b> ${w.datetime}</div>` : ''}
+        ${w.target  ? `<div class="w-detail">〇 <b>대　　상:</b> ${w.target}</div>` : ''}
+        ${w.content ? `<div class="w-detail">〇 <b>주요내용:</b> ${w.content}</div>` : ''}
+        ${w.etc     ? `<div class="w-detail">〇 ${w.etc}</div>` : ''}
+      </div>`;
+  }).join('');
+
+  const renderSpaceA = sp => {
+    const hdr = MONTHS.map(m=>`<th class="sub">${m}</th>`).join('');
+    const mRow = `<tr><td class="lbl">인원(남)</td>${sp.months.map(m=>`<td>${m.male||''}</td>`).join('')}</tr>`;
+    const fRow = `<tr><td class="lbl">인원(여)</td>${sp.months.map(m=>`<td>${m.female||''}</td>`).join('')}</tr>`;
+    const oRow = `<tr><td class="lbl">운영일수</td>${sp.months.map(m=>`<td>${m.ops||''}</td>`).join('')}</tr>`;
+    return `<div style="overflow-x:auto"><table class="prev-tbl">
+      <tr><th>구분</th>${hdr}</tr>${mRow}${fRow}${oRow}
+    </table></div>`;
+  };
+
+  const renderSpaceB = sp => {
+    const hdr = MONTHS.map(m=>`<th class="sub" colspan="2">${m}</th>`).join('');
+    const mfH = MONTHS.map(()=>'<th class="light">남</th><th class="sub">여</th>').join('');
+    const tRow = `<tr><td class="lbl">청소년</td>${sp.months.map(m=>`<td>${m.teen_m||''}</td><td>${m.teen_f||''}</td>`).join('')}</tr>`;
+    const eRow = `<tr><td class="lbl">청소년 외</td>${sp.months.map(m=>`<td>${m.ext_m||''}</td><td>${m.ext_f||''}</td>`).join('')}</tr>`;
+    const sRow = `<tr><td class="lbl">소계</td>${sp.months.map(m=>{
+      const sm=(parseInt(m.teen_m)||0)+(parseInt(m.ext_m)||0);
+      const sf=(parseInt(m.teen_f)||0)+(parseInt(m.ext_f)||0);
+      return `<td>${sm||''}</td><td>${sf||''}</td>`;
+    }).join('')}</tr>`;
+    const oRow = `<tr><td class="lbl">운영일수</td>${sp.months.map(m=>`<td colspan="2">${m.ops||''}</td>`).join('')}</tr>`;
+    return `<div style="overflow-x:auto"><table class="prev-tbl">
+      <tr><th>구분</th>${hdr}</tr><tr><th></th>${mfH}</tr>${tRow}${eRow}${sRow}${oRow}
+    </table></div>`;
+  };
+
+  const renderSpaceC = sp => {
+    const quarters = [{label:'1~3월',ms:MONTHS.slice(0,3),off:0},{label:'4~6월',ms:MONTHS.slice(3,6),off:3},{label:'7~9월',ms:MONTHS.slice(6,9),off:6},{label:'10~12월',ms:MONTHS.slice(9),off:9}];
+    return quarters.map(q=>`
+      <p style="font-size:11px;color:var(--muted);margin:6px 0 2px">◎ ${q.label}</p>
+      <div style="overflow-x:auto"><table class="prev-tbl">
+        <tr><th>구분</th>${q.ms.map(m=>`<th colspan="4">${m}</th>`).join('')}</tr>
+        <tr><th></th>${q.ms.map(()=>'<th colspan="2" class="light">청소년</th><th colspan="2" class="sub">청소년 외</th>').join('')}</tr>
+        <tr><th></th>${q.ms.map(()=>'<th class="light">남</th><th class="light">여</th><th class="sub">남</th><th class="sub">여</th>').join('')}</tr>
+        <tr><td class="lbl">유료</td>${sp.months.slice(q.off,q.off+3).map(m=>`<td>${m.paid_tm||'-'}</td><td>${m.paid_tf||'-'}</td><td>${m.paid_em||''}</td><td>${m.paid_ef||''}</td>`).join('')}</tr>
+        <tr><td class="lbl">무료</td>${sp.months.slice(q.off,q.off+3).map(m=>`<td>${m.free_tm||'-'}</td><td>${m.free_tf||'-'}</td><td>${m.free_em||''}</td><td>${m.free_ef||''}</td>`).join('')}</tr>
+      </table></div>`).join('');
+  };
+
+  const typeLabel = {A:'일반형',B:'청소년구분형',C:'시설대관형'};
+
+  return `
+    <div style="display:flex;align-items:center;border:1px solid #ccc;margin-bottom:12px;border-radius:4px;overflow:hidden">
+      <div style="padding:10px 16px;border-right:1px solid #ccc;flex-shrink:0">
+        <img src="logo.png" style="height:40px;display:block" onerror="this.style.display='none'"/>
+      </div>
+      <div style="flex:1;text-align:center;font-size:26px;font-weight:900;letter-spacing:-1px;padding:10px">
+        ${d.month}월 월간업무보고
+      </div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-bottom:20px">
+      <div style="background:#e8eef5;padding:8px 28px;font-weight:700;font-size:15px;border-radius:4px">${d.dept}</div>
+    </div>
+    ${d.coreWorks.length ? `<div class="sec-title">□ 월간 핵심 주요업무</div>${renderWorks(d.coreWorks,false)}` : ''}
+    ${d.orgWorks.length  ? `<div class="sec-title">□ 기관운영</div>${renderWorks(d.orgWorks,false)}` : ''}
+    ${d.bizWorks.length  ? `<div class="sec-title">□ 사업운영</div>${renderWorks(d.bizWorks,true)}` : ''}
+    ${d.spaces.length ? `
+      <div class="sec-title">□ 공간 이용실적${d.totalUsers?' ('+d.totalUsers+')':''}</div>
+      ${d.spaces.map(sp=>`
+        <div style="font-weight:700;font-size:13px;margin:12px 0 4px;color:var(--primary)">▶ ${sp.name} <span style="font-size:11px;color:var(--muted);font-weight:400">(${typeLabel[sp.type]})</span></div>
+        ${sp.type==='A' ? renderSpaceA(sp) : sp.type==='B' ? renderSpaceB(sp) : renderSpaceC(sp)}
+      `).join('')}` : ''}
+    ${d.author||d.writeDate ? `<div style="text-align:right;margin-top:20px;color:var(--muted);font-size:13px">작성자: ${d.author} &nbsp; ${d.writeDate}</div>` : ''}`;
+}
+
 // ── HWPX 다운로드 ─────────────────────────────────────────────
 async function downloadHWPX() {
   const d = collectData();
@@ -355,9 +468,22 @@ async function downloadHWPX() {
     showToast('hwpx-header.xml 파일이 같은 폴더에 있어야 합니다',true); return;
   }
 
+  // 로고 이미지 로드
+  let logoB64 = '';
+  let logoBytes = null;
+  try {
+    const logoRes = await fetch('logo.png');
+    if(logoRes.ok){
+      const buf = await logoRes.arrayBuffer();
+      logoBytes = new Uint8Array(buf);
+      logoB64 = btoa(String.fromCharCode(...logoBytes));
+    }
+  } catch(e){ console.warn('로고 없음'); }
+
   try {
     const zip = new JSZip();
     zip.file('mimetype','application/hwp+zip',{compression:'STORE'});
+    if(logoBytes) zip.file('BinData/image1.png', logoBytes);
     zip.file('version.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" tagetApplication="WORDPROCESSOR" major="5" minor="1" micro="1" buildNumber="0" os="1" xmlVersion="1.5" application="Hancom Office Hangul" appVersion="12, 0, 0, 4547 WIN32LEWindows_10"/>`);
     zip.file('settings.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><ha:HWPApplicationSetting xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0"><ha:CaretPosition listIDRef="0" paraIDRef="0" pos="0"/></ha:HWPApplicationSetting>`);
     zip.file('META-INF/container.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><ocf:container xmlns:ocf="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf"><ocf:rootfiles><ocf:rootfile full-path="Contents/content.hpf" media-type="application/hwpml-package+xml"/><ocf:rootfile full-path="Preview/PrvText.txt" media-type="text/plain"/><ocf:rootfile full-path="META-INF/container.rdf" media-type="application/rdf+xml"/></ocf:rootfiles></ocf:container>`);
@@ -366,7 +492,7 @@ async function downloadHWPX() {
     zip.file('Preview/PrvText.txt', `<${d.month}월 월간업무보고> <${d.dept}>`);
     zip.file('Contents/content.hpf', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><opf:package xmlns:opf="http://www.idpf.org/2007/opf/" xmlns:dc="http://purl.org/dc/elements/1.1/" version="" unique-identifier="" id=""><opf:metadata><opf:title>${esc(d.month)}월 월간업무보고 - ${esc(d.dept)}</opf:title><opf:language>ko</opf:language></opf:metadata><opf:manifest><opf:item id="header" href="Contents/header.xml" media-type="application/xml"/><opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/><opf:item id="settings" href="settings.xml" media-type="application/xml"/></opf:manifest><opf:spine><opf:itemref idref="header" linear="yes"/><opf:itemref idref="section0" linear="yes"/></opf:spine></opf:package>`);
     zip.file('Contents/header.xml', headerXML);
-    zip.file('Contents/section0.xml', buildSection(d));
+    zip.file('Contents/section0.xml', buildSection(d, logoB64));
 
     const blob = await zip.generateAsync({type:'blob', mimeType:'application/hwp+zip'});
     const url = URL.createObjectURL(blob);
@@ -525,19 +651,48 @@ function xmlTableC(name, months12) {
   ].join('');
 }
 
+// ── 로고+제목 헤더 표 (원본 양식 XML 그대로) ──────────────────
+function buildTitleTable(month, logoB64) {
+  const logoId = pid();
+  const pid1 = pid(), pid2 = pid();
+  // 로고 셀: 원본과 동일한 그림 객체 삽입
+  const picXML = logoB64 ? `<hp:pic id="${logoId}" zOrder="1" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="396770880" reverse="0"><hp:offset x="0" y="4294965538"/><hp:orgSz width="27780" height="6780"/><hp:curSz width="14420" height="3521"/><hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="0" centerY="0" rotateimage="0"/><hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="-1758"/><hc:scaMatrix e1="0.519078" e2="0" e3="0" e4="0" e5="0.519322" e6="1758"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/></hp:renderingInfo><hc:img binaryItemIDRef="image1" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="27780" y="0"/><hc:pt2 x="27780" y="6780"/><hc:pt3 x="0" y="6780"/></hp:imgRect><hp:imgClip left="0" right="86760" top="0" bottom="21240"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="-1758" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment>재단로고</hp:shapeComment></hp:pic>` : '';
+
+  // 로고 셀 (col=0, width=16024)
+  const logoCell = `<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="7"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0"><hp:p id="${pid1}" paraPrIDRef="52" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="18">${picXML}</hp:run></hp:p></hp:subList><hp:cellAddr colAddr="0" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="16024" height="5477"/><hp:cellMargin left="141" right="141" top="141" bottom="141"/></hp:tc>`;
+
+  // 제목 셀 (col=1, width=31590)
+  const titleCell = `<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="7"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0"><hp:p id="${pid2}" paraPrIDRef="56" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="26"><hp:t>${esc(month)}월 월간업무보고</hp:t></hp:run></hp:p></hp:subList><hp:cellAddr colAddr="1" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="31590" height="5477"/><hp:cellMargin left="510" right="510" top="141" bottom="141"/></hp:tc>`;
+
+  return `<hp:tbl id="${pid()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" rowCnt="1" colCnt="2" cellSpacing="0" borderFillIDRef="3" noAdjust="0"><hp:sz width="47614" widthRelTo="ABSOLUTE" height="5477" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="283" right="283" top="283" bottom="283"/><hp:inMargin left="141" right="141" top="141" bottom="141"/><hp:tr>${logoCell}${titleCell}</hp:tr></hp:tbl>`;
+}
+
+// ── 부서명 박스 (오른쪽 회색박스) ────────────────────────────
+function buildDeptBox(dept) {
+  const pid1 = pid(), pid2 = pid();
+  const deptCell = `<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="8"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0"><hp:p id="${pid1}" paraPrIDRef="1" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="14"><hp:t>${esc(dept)}</hp:t></hp:run></hp:p></hp:subList><hp:cellAddr colAddr="1" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="15920" height="2834"/><hp:cellMargin left="510" right="510" top="141" bottom="141"/></hp:tc>`;
+  const emptyCell = `<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="3"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0"><hp:p id="${pid2}" paraPrIDRef="2" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="14"/></hp:p></hp:subList><hp:cellAddr colAddr="0" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="31694" height="2834"/><hp:cellMargin left="141" right="141" top="141" bottom="141"/></hp:tc>`;
+  return `<hp:tbl id="${pid()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="2" cellSpacing="0" borderFillIDRef="3" noAdjust="0"><hp:sz width="47614" widthRelTo="ABSOLUTE" height="2834" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="283" right="283" top="283" bottom="283"/><hp:inMargin left="141" right="141" top="141" bottom="141"/><hp:tr>${emptyCell}${deptCell}</hp:tr></hp:tbl>`;
+}
+
 // ── 본문 XML ──────────────────────────────────────────────────
-function buildSection(d) {
+function buildSection(d, logoB64='') {
   _pid = 2000000000;
   let body = '';
 
+  // secPr 담는 첫 단락
   body += para('',S.SECPR,SEC_PR);
   body += para('',S.EMPTY_SM);
+  // 로고+제목 헤더 표
+  body += buildTitleTable(d.month, logoB64);
   body += para('',S.EMPTY);
-  body += para(`<${d.month}월 월간업무보고>`,S.TITLE);
+  // 부서명 박스
+  body += buildDeptBox(d.dept);
   body += para('',S.EMPTY);
-  body += para(d.dept,S.DEPT);
 
-  const CIRCLE=['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩'];
+  // 글머리: □1 □2 □3 ... (원본 양식과 동일)
+  const BOX=['□1','□2','□3','□4','□5','□6','□7','□8','□9','□10',
+             '□11','□12','□13','□14','□15','□16','□17','□18','□19','□20'];
   const KA=['가','나','다','라','마','바','사','아','자','차'];
 
   const renderWorks = (works, isBiz) => {
@@ -554,7 +709,7 @@ function buildSection(d) {
       });
     } else {
       works.forEach((w,i)=>{
-        const num=CIRCLE[i]||`(${i+1})`;
+        const num=BOX[i]||`□${i+1}`;
         out+=para(`${num} ${w.title}`,isBiz?S.BIZ_HEAD:S.HEADLINE);
         if(w.sub)      out+=para(`  ➲ ${w.sub}`,S.SUB);
         if(w.datetime) out+=para(` 〇 일시/장소: ${w.datetime}`,S.DATETIME);
