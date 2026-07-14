@@ -145,6 +145,7 @@ textarea{resize:vertical;min-height:68px;line-height:1.6}
 <script>
 const MONTHS = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
 let wc = {core:0,org:0,biz:0}, sc = 0;
+let extraCounts = {}; // {'{type}-{n}': count}
 
 // ── 업무 항목 ──────────────────────────────────────────────────
 function addWork(type) {
@@ -157,11 +158,11 @@ function addWork(type) {
       <button class="btn btn-remove" onclick="rmEl('${type}-work-${n}')">✕ 삭제</button></div>
     <div class="work-block-body">
       <div class="form-row single"><div class="form-group">
-        <label>① 제목 (헤드라인) <span class="req">*</span></label>
+        <label>□N 제목 (헤드라인) <span class="req">*</span></label>
         <input type="text" id="${type}-title-${n}" placeholder="예: 제19회 숲속의 행복나눔 축제"/>
       </div></div>
       <div class="form-row single"><div class="form-group">
-        <label>➲ 부연설명 (선택)</label>
+        <label>➲ 부연설명 (선택) — 공동주관 등</label>
         <input type="text" id="${type}-sub-${n}" placeholder="예: 공동주관: 부천시, 부천교육지원청"/>
       </div></div>
       <div class="form-row">
@@ -173,9 +174,11 @@ function addWork(type) {
         <textarea id="${type}-content-${n}" placeholder="개막식, 유공자 표창, 환경 체험부스 등"></textarea>
       </div></div>
       <div class="form-row single"><div class="form-group">
-        <label>〇 기타 (선택)</label>
-        <input type="text" id="${type}-etc-${n}" placeholder="대표이사님: 행사 참석"/>
+        <label>〇 대표이사님 하실 일 (선택)</label>
+        <input type="text" id="${type}-ceo-${n}" placeholder="예: 행사 참석 ※ 부서장 포함 ☞ 필요시 작성"/>
       </div></div>
+      <div id="${type}-extra-container-${n}"></div>
+      <button class="btn btn-add" style="margin-top:6px;font-size:12px;width:auto;padding:6px 16px" onclick="addExtra('${type}',${n})">＋ 항목 추가 (슬로건·비고·기간 등)</button>
     </div>`;
   document.getElementById(`${type}-works-container`).appendChild(div);
 }
@@ -307,6 +310,30 @@ function g(id){ return document.getElementById(id); }
 function v(id){ return (g(id)?.value||'').trim(); }
 function rmEl(id){ g(id)?.remove(); }
 
+// ── 추가 항목 ────────────────────────────────────────────────
+function addExtra(type, n) {
+  const key = `${type}-${n}`;
+  if(!extraCounts[key]) extraCounts[key] = 0;
+  const e = ++extraCounts[key];
+  const container = g(`${type}-extra-container-${n}`);
+  const row = document.createElement('div');
+  row.className='form-row'; row.id=`${type}-extra-row-${n}-${e}`;
+  row.style.marginTop='8px';
+  row.innerHTML=`
+    <div class="form-group" style="max-width:160px">
+      <label style="font-size:11px">항목명</label>
+      <input type="text" id="${type}-extra-label-${n}-${e}" placeholder="예: 슬로 건" style="font-size:13px"/>
+    </div>
+    <div class="form-group">
+      <label style="font-size:11px">내용</label>
+      <input type="text" id="${type}-extra-val-${n}-${e}" placeholder="예: Bee Green, Be Together" style="font-size:13px"/>
+    </div>
+    <div style="display:flex;align-items:flex-end;padding-bottom:2px">
+      <button class="btn btn-remove" onclick="rmEl('${type}-extra-row-${n}-${e}')">✕</button>
+    </div>`;
+  container.appendChild(row);
+}
+
 // ── 데이터 수집 ───────────────────────────────────────────────
 function collectData() {
   const works = type => {
@@ -315,8 +342,18 @@ function collectData() {
       if(!g(`${type}-work-${i}`)) continue;
       const title = v(`${type}-title-${i}`);
       if(!title) continue;
+      // 추가 항목 수집
+      const key = `${type}-${i}`;
+      const extras = [];
+      const ec = extraCounts[key] || 0;
+      for(let e=1;e<=ec;e++){
+        const eLabel = v(`${type}-extra-label-${i}-${e}`);
+        const eVal   = v(`${type}-extra-val-${i}-${e}`);
+        if(eLabel||eVal) extras.push({label:eLabel, val:eVal});
+      }
       arr.push({title, sub:v(`${type}-sub-${i}`), datetime:v(`${type}-datetime-${i}`),
-        target:v(`${type}-target-${i}`), content:v(`${type}-content-${i}`), etc:v(`${type}-etc-${i}`)});
+        target:v(`${type}-target-${i}`),
+        content:v(`${type}-content-${i}`), ceo:v(`${type}-ceo-${i}`), extras});
     }
     return arr;
   };
@@ -371,19 +408,20 @@ function togglePreview() {
 }
 
 function buildPreviewHTML(d) {
-  const CIRCLE=['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩'];
   const KA=['가','나','다','라','마','바','사','아','자','차'];
 
+  const BOX_P=['□1','□2','□3','□4','□5','□6','□7','□8','□9','□10'];
   const renderWorks = (works, isBiz) => works.map((w,i)=>{
-    const num = isBiz && works.length>1 ? `${KA[i]}.` : (CIRCLE[i]||`(${i+1})`);
+    const num = isBiz && works.length>1 ? `${KA[i]}.` : (BOX_P[i]||`□${i+1}`);
     return `
       <div style="margin-bottom:12px">
-        <div class="w-title">${num} ${w.title}</div>
+        <div class="w-title" style="color:#1a3a5c;font-weight:700">${num} ${w.title}</div>
         ${w.sub     ? `<div class="w-sub">➲ ${w.sub}</div>` : ''}
         ${w.datetime? `<div class="w-detail">〇 <b>일시/장소:</b> ${w.datetime}</div>` : ''}
         ${w.target  ? `<div class="w-detail">〇 <b>대　　상:</b> ${w.target}</div>` : ''}
+        ${(w.extras||[]).map(ex=>ex.label||ex.val ? `<div class="w-detail">〇 <b>${ex.label}:</b> ${ex.val}</div>` : '').join('')}
         ${w.content ? `<div class="w-detail">〇 <b>주요내용:</b> ${w.content}</div>` : ''}
-        ${w.etc     ? `<div class="w-detail">〇 ${w.etc}</div>` : ''}
+        ${w.ceo     ? `<div class="w-detail">〇 <b>대표이사님 하실 일:</b> ${w.ceo}</div>` : ''}
       </div>`;
   }).join('');
 
@@ -510,12 +548,28 @@ let _pid = 2000000000;
 function pid(){ return ++_pid; }
 
 const S = {
-  SECPR:   {p:2, c:14}, EMPTY_SM:{p:20,c:22}, EMPTY:{p:20,c:14},
-  TITLE:   {p:56,c:26}, DEPT:    {p:2, c:14}, SECTION:{p:57,c:40},
-  HEADLINE:{p:20,c:16}, BIZ_HEAD:{p:21,c:16}, BIZ_SUB:{p:66,c:29},
-  SUB:     {p:73,c:52}, DATETIME:{p:58,c:27}, TARGET: {p:59,c:27},
-  CONTENT: {p:60,c:27}, ETC:     {p:59,c:27}, BODY:   {p:50,c:27},
-  TH:      {p:79,c:69}, TD:      {p:79,c:70}, TDTINY: {p:79,c:80},
+  SECPR:    {p:2,  c:14}, // secPr 담는 단락
+  EMPTY_SM: {p:20, c:22}, // 초소형 빈 줄 (2pt)
+  EMPTY:    {p:20, c:14}, // 일반 빈 줄
+  TITLE:    {p:56, c:26}, // 문서 제목 (CENTER, 35pt HY헤드라인M)
+  DEPT:     {p:2,  c:14}, // 부서명
+  SECTION:  {p:57, c:40}, // □ 섹션 제목 (18pt HY헤드라인M 진남색)
+  // □1 헤드라인: paraPr=63 LEFT, charPr=16 HY헤드라인M 16pt 검정
+  // (원본: paraPr=20 이지만 실제 기관운영 예시는 paraPr=20 charPr=16)
+  HEADLINE: {p:20, c:16}, // □N 업무 제목 (핵심/기관운영)
+  BIZ_HEAD: {p:21, c:16}, // □N 업무 제목 (사업운영 단독)
+  BIZ_SUB:  {p:66, c:29}, // 가.나.다. 세부항목
+  SUB:      {p:73, c:52}, // ➲ 부연설명 (13pt 한양중고딕)
+  DATETIME: {p:58, c:27}, // 〇 일시/장소
+  TARGET:   {p:59, c:27}, // 〇 대    상
+  SLOGAN:   {p:59, c:27}, // 〇 슬로 건
+  CONTENT:  {p:60, c:27}, // 〇 주요내용
+  CEO:      {p:59, c:27}, // 〇 대표이사님
+  ETC:      {p:59, c:27}, // 〇 기타
+  BODY:     {p:50, c:27}, // 일반 본문
+  TH:       {p:79, c:69}, // 표 헤더
+  TD:       {p:79, c:70}, // 표 데이터
+  TDTINY:   {p:79, c:80}, // 표 공간명
 };
 
 const SEC_PR = `<hp:secPr id="" textDirection="HORIZONTAL" spaceColumns="1134" tabStop="8000" tabStopVal="4000" tabStopUnit="HWPUNIT" outlineShapeIDRef="1" memoShapeIDRef="0" textVerticalWidthHead="0" masterPageCnt="0"><hp:grid lineGrid="0" charGrid="0" wonggojiFormat="0"/><hp:startNum pageStartsOn="BOTH" page="0" pic="0" tbl="0" equation="0"/><hp:visibility hideFirstHeader="0" hideFirstFooter="0" hideFirstMasterPage="0" border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" showLineNumber="0"/><hp:lineNumberShape restartType="0" countBy="0" distance="0" startNumber="0"/><hp:pagePr landscape="WIDELY" width="59528" height="84188" gutterType="LEFT_ONLY"><hp:margin header="2834" footer="2834" gutter="0" left="5669" right="5669" top="4251" bottom="4251"/></hp:pagePr><hp:footNotePr><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/><hp:noteLine length="-1" type="SOLID" width="0.1 mm" color="#000000"/><hp:noteSpacing betweenNotes="850" belowLine="567" aboveLine="567"/><hp:numbering type="CONTINUOUS" newNum="1"/><hp:placement place="EACH_COLUMN" beneathText="0"/></hp:footNotePr><hp:endNotePr><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/><hp:noteLine length="-1" type="SOLID" width="0.1 mm" color="#000000"/><hp:noteSpacing betweenNotes="850" belowLine="567" aboveLine="567"/><hp:numbering type="CONTINUOUS" newNum="1"/><hp:placement place="END_OF_DOCUMENT" beneathText="0"/></hp:endNotePr><hp:pageBorderFill type="BOTH" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill><hp:pageBorderFill type="EVEN" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill><hp:pageBorderFill type="ODD" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill></hp:secPr><hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="1" sameSz="1" sameGap="0"/></hp:ctrl>`;
@@ -695,28 +749,44 @@ function buildSection(d, logoB64='') {
              '□11','□12','□13','□14','□15','□16','□17','□18','□19','□20'];
   const KA=['가','나','다','라','마','바','사','아','자','차'];
 
+  // 단일 업무 항목 렌더링 (공통)
+  const renderOneWork = (w, numStr, headStyle, bodyStyle) => {
+    let out = '';
+    out += para(`${numStr} ${w.title}`, headStyle);
+    if(w.sub)      out += para(`  ➲ ${w.sub}`, S.SUB);
+    if(w.datetime) out += para(` 〇 일시/장소: ${w.datetime}`, S.DATETIME);
+    if(w.target)   out += para(` 〇 대\u00a0\u00a0\u00a0\u00a0상: ${w.target}`, S.TARGET);
+    // 추가 항목들 (슬로건·비고 등)
+    if(w.extras) w.extras.forEach(ex => {
+      if(ex.label || ex.val) out += para(` 〇 ${ex.label}: ${ex.val}`, S.ETC);
+    });
+    if(w.content)  out += para(` 〇 주요내용: ${w.content}`, S.CONTENT);
+    if(w.ceo)      out += para(` 〇 대표이사님 하실 일: ${w.ceo}`, S.CEO);
+    out += para('', S.EMPTY);
+    return out;
+  };
+
   const renderWorks = (works, isBiz) => {
-    let out='';
-    if(isBiz && works.length>1){
-      works.forEach((w,i)=>{
-        out+=para(`${KA[i]}. ${w.title}`,S.BIZ_SUB);
-        if(w.sub)      out+=para(`  ➲ ${w.sub}`,S.SUB);
-        if(w.datetime) out+=para(` 〇 일시/장소: ${w.datetime}`,S.BODY);
-        if(w.target)   out+=para(` 〇 대\u00a0\u00a0\u00a0\u00a0상: ${w.target}`,S.BODY);
-        if(w.content)  out+=para(` 〇 주요내용: ${w.content}`,S.BODY);
-        if(w.etc)      out+=para(` 〇 ${w.etc}`,S.BODY);
-        out+=para('',S.EMPTY);
+    let out = '';
+    if(isBiz && works.length > 1) {
+      // 사업운영 복수: 가.나.다. 세부항목
+      works.forEach((w,i) => {
+        out += para(`${KA[i]}. ${w.title}`, S.BIZ_SUB);
+        if(w.sub)      out += para(`  ➲ ${w.sub}`, S.SUB);
+        if(w.datetime) out += para(` 〇 일시/장소: ${w.datetime}`, S.BODY);
+        if(w.target)   out += para(` 〇 대\u00a0\u00a0\u00a0\u00a0상: ${w.target}`, S.BODY);
+        if(w.extras) w.extras.forEach(ex => {
+          if(ex.label || ex.val) out += para(` 〇 ${ex.label}: ${ex.val}`, S.BODY);
+        });
+        if(w.content)  out += para(` 〇 주요내용: ${w.content}`, S.BODY);
+        if(w.ceo)      out += para(` 〇 대표이사님 하실 일: ${w.ceo}`, S.BODY);
+        out += para('', S.EMPTY);
       });
     } else {
-      works.forEach((w,i)=>{
-        const num=BOX[i]||`□${i+1}`;
-        out+=para(`${num} ${w.title}`,isBiz?S.BIZ_HEAD:S.HEADLINE);
-        if(w.sub)      out+=para(`  ➲ ${w.sub}`,S.SUB);
-        if(w.datetime) out+=para(` 〇 일시/장소: ${w.datetime}`,S.DATETIME);
-        if(w.target)   out+=para(` 〇 대\u00a0\u00a0\u00a0\u00a0상: ${w.target}`,S.TARGET);
-        if(w.content)  out+=para(` 〇 주요내용: ${w.content}`,S.CONTENT);
-        if(w.etc)      out+=para(` 〇 ${w.etc}`,S.ETC);
-        out+=para('',S.EMPTY);
+      works.forEach((w,i) => {
+        const num = BOX[i] || `□${i+1}`;
+        const hs = isBiz ? S.BIZ_HEAD : S.HEADLINE;
+        out += renderOneWork(w, num, hs, S.BODY);
       });
     }
     return out;
