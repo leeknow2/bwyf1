@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>월간업무보고 작성 시스템</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{--primary:#1a3a5c;--accent:#2e7d9a;--light:#f0f4f8;--border:#c8d8e8;--text:#1e2a38;--muted:#6b7f93;--success:#2a7a4b;--danger:#c0392b}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'맑은 고딕','Malgun Gothic',sans-serif;background:#e8eef5;color:var(--text);min-height:100vh}
+.header{background:var(--primary);color:white;padding:20px 32px;display:flex;align-items:center;gap:16px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.header-icon{font-size:28px}.header h1{font-size:20px;font-weight:700}.header p{font-size:13px;opacity:.75;margin-top:2px}
+.container{max-width:960px;margin:0 auto;padding:28px 16px 100px}
+.card{background:white;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:18px;overflow:hidden}
+.card-header{background:var(--primary);color:white;padding:13px 20px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+.badge{background:rgba(255,255,255,.2);border-radius:12px;padding:2px 10px;font-size:12px}
+.card-body{padding:20px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.form-row.single{grid-template-columns:1fr}
+.form-group{display:flex;flex-direction:column;gap:5px}
+.form-group label{font-size:12px;font-weight:700;color:var(--muted)}
+.req{color:var(--danger)}
+input[type=text],textarea,select{border:1.5px solid var(--border);border-radius:6px;padding:9px 12px;font-size:14px;font-family:inherit;color:var(--text);background:#fafcff;width:100%;transition:border-color .15s}
+input[type=text]:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(46,125,154,.12);background:white}
+textarea{resize:vertical;min-height:68px;line-height:1.6}
+.work-block{border:1.5px solid var(--border);border-radius:8px;margin-bottom:12px;overflow:hidden}
+.work-block-header{background:var(--light);padding:9px 14px;display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:var(--primary);border-bottom:1.5px solid var(--border)}
+.work-block-body{padding:14px}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:8px 16px;border-radius:6px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;border:none;transition:all .15s}
+.btn-add{background:var(--light);color:var(--accent);border:1.5px dashed var(--accent);width:100%;justify-content:center;margin-top:6px}
+.btn-add:hover{background:#ddeef6}
+.btn-remove{background:none;color:var(--danger);border:1px solid #f0b8b0;padding:3px 9px;font-size:12px;border-radius:4px}
+.btn-remove:hover{background:#fdf0ef}
+.btn-primary{background:var(--primary);color:white;padding:13px 28px;font-size:15px;border-radius:8px}
+.btn-primary:hover{background:#152e4d}
+.btn-secondary{background:white;color:var(--primary);border:2px solid var(--primary);padding:13px 22px;font-size:15px;border-radius:8px}
+.btn-secondary:hover{background:var(--light)}
+.bottom-bar{position:fixed;bottom:0;left:0;right:0;background:white;border-top:2px solid var(--border);padding:14px 24px;display:flex;justify-content:center;gap:12px;box-shadow:0 -4px 16px rgba(0,0,0,.08);z-index:100}
+.hint{font-size:11px;color:var(--muted);margin-top:3px}
+.toast{position:fixed;top:24px;right:24px;background:var(--success);color:white;padding:13px 20px;border-radius:8px;font-size:14px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.15);transform:translateY(-80px);opacity:0;transition:all .3s;z-index:999}
+.toast.show{transform:translateY(0);opacity:1}
+.space-block{border:1.5px solid var(--border);border-radius:8px;margin-bottom:14px;overflow:hidden}
+.space-block-header{background:#f5f8fc;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px solid var(--border);gap:10px;flex-wrap:wrap}
+.space-block-body{padding:14px;overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;min-width:500px}
+.tbl th{background:var(--primary);color:white;padding:6px 4px;text-align:center;border:1px solid #8aa;font-size:11px;font-family:inherit}
+.tbl th.sub{background:var(--accent)}
+.tbl th.light{background:#7a9bb5}
+.tbl td{border:1px solid #ccd;padding:4px 3px;text-align:center;vertical-align:middle}
+.tbl td.lbl{background:#eef2f8;font-weight:700;font-size:11px;color:var(--primary);white-space:nowrap}
+.tbl td.auto{background:#f5f7fa;color:var(--muted);font-size:11px}
+.tbl input{width:100%;border:none;background:transparent;font-size:12px;text-align:center;font-family:inherit;padding:0;min-width:26px}
+.tbl input:focus{outline:1px solid var(--accent);border-radius:2px}
+.half-label{font-size:11px;color:var(--muted);margin:10px 0 4px;font-weight:700}
+@media(max-width:600px){.form-row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="header-icon">📋</div>
+  <div><h1>월간업무보고 작성 시스템</h1><p>입력한 내용이 원본 양식 그대로 HWPX 파일로 생성됩니다</p></div>
+</div>
+<div class="container">
+
+<div class="card">
+  <div class="card-header">📌 기본 정보</div>
+  <div class="card-body">
+    <div class="form-row">
+      <div class="form-group"><label>기관(센터)명 <span class="req">*</span></label><input type="text" id="dept" placeholder="예: 부천시청소년센터"/></div>
+      <div class="form-group"><label>보고 월 <span class="req">*</span></label>
+        <select id="month">
+          <option value="">선택</option>
+          <option value="1">1월</option><option value="2">2월</option><option value="3">3월</option>
+          <option value="4">4월</option><option value="5">5월</option><option value="6">6월</option>
+          <option value="7" selected>7월</option><option value="8">8월</option><option value="9">9월</option>
+          <option value="10">10월</option><option value="11">11월</option><option value="12">12월</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>작성자</label><input type="text" id="author" placeholder="홍길동"/></div>
+      <div class="form-group"><label>작성일</label><input type="text" id="write-date" placeholder="2026. 7. 31."/></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">□ 월간 핵심 주요업무 <span class="badge">해당 월 대표 업무</span></div>
+  <div class="card-body"><div id="core-works-container"></div><button class="btn btn-add" onclick="addWork('core')">＋ 업무 항목 추가</button></div>
+</div>
+
+<div class="card">
+  <div class="card-header">□ 기관운영</div>
+  <div class="card-body"><div id="org-works-container"></div><button class="btn btn-add" onclick="addWork('org')">＋ 업무 항목 추가</button></div>
+</div>
+
+<div class="card">
+  <div class="card-header">□ 사업운영</div>
+  <div class="card-body"><div id="biz-works-container"></div><button class="btn btn-add" onclick="addWork('biz')">＋ 업무 항목 추가</button></div>
+</div>
+
+<div class="card">
+  <div class="card-header">□ 공간 이용실적</div>
+  <div class="card-body">
+    <div class="form-row single" style="margin-bottom:16px">
+      <div class="form-group">
+        <label>연 누적 이용인원</label>
+        <input type="text" id="total-users" placeholder="예: 연 1,871명 이용"/>
+        <p class="hint">※ 제목 괄호 안에 들어갈 전체 누적실적</p>
+      </div>
+    </div>
+    <div id="spaces-container"></div>
+    <button class="btn btn-add" onclick="addSpace()">＋ 공간/시설 추가</button>
+  </div>
+</div>
+
+</div>
+
+<div class="bottom-bar">
+  <button class="btn btn-primary" onclick="downloadHWPX()">⬇ HWPX 파일 다운로드</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const MONTHS = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+let wc = {core:0,org:0,biz:0}, sc = 0;
+
+// ── 업무 항목 ──────────────────────────────────────────────────
+function addWork(type) {
+  const n = ++wc[type];
+  const label = {core:'핵심업무',org:'기관운영',biz:'사업운영'}[type];
+  const div = document.createElement('div');
+  div.className='work-block'; div.id=`${type}-work-${n}`;
+  div.innerHTML=`
+    <div class="work-block-header"><span>${label} ${n}번 항목</span>
+      <button class="btn btn-remove" onclick="rmEl('${type}-work-${n}')">✕ 삭제</button></div>
+    <div class="work-block-body">
+      <div class="form-row single"><div class="form-group">
+        <label>① 제목 (헤드라인) <span class="req">*</span></label>
+        <input type="text" id="${type}-title-${n}" placeholder="예: 제19회 숲속의 행복나눔 축제"/>
+      </div></div>
+      <div class="form-row single"><div class="form-group">
+        <label>➲ 부연설명 (선택)</label>
+        <input type="text" id="${type}-sub-${n}" placeholder="예: 공동주관: 부천시, 부천교육지원청"/>
+      </div></div>
+      <div class="form-row">
+        <div class="form-group"><label>〇 일시/장소</label><input type="text" id="${type}-datetime-${n}" placeholder="7. 5.(토) 10:00~17:00 / 시청 잔디광장"/></div>
+        <div class="form-group"><label>〇 대　　상</label><input type="text" id="${type}-target-${n}" placeholder="지역 청소년 등 시민 약 1,000명"/></div>
+      </div>
+      <div class="form-row single"><div class="form-group">
+        <label>〇 주요내용</label>
+        <textarea id="${type}-content-${n}" placeholder="개막식, 유공자 표창, 환경 체험부스 등"></textarea>
+      </div></div>
+      <div class="form-row single"><div class="form-group">
+        <label>〇 기타 (선택)</label>
+        <input type="text" id="${type}-etc-${n}" placeholder="대표이사님: 행사 참석"/>
+      </div></div>
+    </div>`;
+  document.getElementById(`${type}-works-container`).appendChild(div);
+}
+
+// ── 공간 추가 ─────────────────────────────────────────────────
+function addSpace() {
+  const n = ++sc;
+  const div = document.createElement('div');
+  div.className='space-block'; div.id=`space-${n}`;
+  div.innerHTML=`
+    <div class="space-block-header">
+      <span style="font-weight:700;font-size:13px;color:var(--primary)">공간 ${n}</span>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <select id="stype-${n}" onchange="switchType(${n})" style="font-size:12px;padding:5px 10px;border:1.5px solid var(--border);border-radius:6px;font-family:inherit">
+          <option value="A">🅐 일반형 — 남/여</option>
+          <option value="B">🅑 청소년구분형 — 청소년/청소년 외</option>
+          <option value="C">🅒 시설대관형 — 유료/무료</option>
+        </select>
+        <button class="btn btn-remove" onclick="rmEl('space-${n}')">✕ 삭제</button>
+      </div>
+    </div>
+    <div class="space-block-body" id="sbody-${n}">${buildTypeA(n)}</div>`;
+  document.getElementById('spaces-container').appendChild(div);
+}
+
+function switchType(n) {
+  const t = g(`stype-${n}`).value;
+  document.getElementById(`sbody-${n}`).innerHTML =
+    t==='A' ? buildTypeA(n) : t==='B' ? buildTypeB(n) : buildTypeC(n);
+}
+
+// ── 타입 A: 일반형 ────────────────────────────────────────────
+function buildTypeA(n) {
+  const half = (label, months, offset) => {
+    const cols = months.map((_,i) => `<th colspan="2">${months[i]}</th>`).join('');
+    const mfCols = months.map(()=>'<th class="sub">남</th><th class="sub">여</th>').join('');
+    const dataCols = months.map((_,i)=>`
+      <td><input type="text" id="a${n}-${offset+i}-m" placeholder="0"/></td>
+      <td><input type="text" id="a${n}-${offset+i}-f" placeholder="0"/></td>`).join('');
+    const sumCols = months.map((_,i)=>`<td class="auto" id="asum-${n}-${offset+i}">-</td><td></td>`).join('');
+    const opCols = months.map((_,i)=>`<td colspan="2"><input type="text" id="aop${n}-${offset+i}" placeholder=""/></td>`).join('');
+    return `
+      <p class="half-label">${label}</p>
+      <div style="overflow-x:auto"><table class="tbl">
+        <tr><th rowspan="3" style="min-width:70px">공간명</th><th rowspan="2">항목</th>${cols}</tr>
+        <tr>${mfCols}</tr>
+        <tr>
+          <td class="lbl" rowspan="3"><input type="text" id="a${n}-name-${offset}" placeholder="공간명" style="font-weight:700;text-align:left;min-width:60px"/></td>
+          <td class="lbl">인원(명)</td>${dataCols}
+        </tr>
+        <tr><td class="lbl">소계</td>${sumCols}</tr>
+        <tr><td class="lbl">운영일수(일)</td>${opCols}</tr>
+      </table></div>`;
+  };
+  return half('◎ 상반기 (1~6월)', MONTHS.slice(0,6), 0) + half('◎ 하반기 (7~12월)', MONTHS.slice(6), 6);
+}
+
+// ── 타입 B: 청소년구분형 ──────────────────────────────────────
+function buildTypeB(n) {
+  const half = (label, months, offset) => {
+    const mCols = months.map(m=>`<th colspan="2">${m}</th>`).join('');
+    const mfCols = months.map(()=>'<th class="sub">남</th><th class="sub">여</th>').join('');
+    const row = (cat, pfx) => months.map((_,i)=>`
+      <td><input type="text" id="${pfx}${n}-${offset+i}-m" placeholder="0"/></td>
+      <td><input type="text" id="${pfx}${n}-${offset+i}-f" placeholder="0"/></td>`).join('');
+    const sumRow = (pfx1, pfx2) => months.map((_,i)=>`
+      <td class="auto" id="bsm-${n}-${offset+i}">-</td>
+      <td class="auto" id="bsf-${n}-${offset+i}">-</td>`).join('');
+    const totRow = () => months.map((_,i)=>`<td class="auto" colspan="2" id="btot-${n}-${offset+i}">-</td>`).join('');
+    const opRow = () => months.map((_,i)=>`<td colspan="2"><input type="text" id="bop${n}-${offset+i}" placeholder=""/></td>`).join('');
+    return `
+      <p class="half-label">${label}</p>
+      <div style="overflow-x:auto"><table class="tbl">
+        <tr><th rowspan="4" style="min-width:70px">공간명</th><th rowspan="3">인원(명)</th><th rowspan="2">구분</th>${mCols}</tr>
+        <tr>${mfCols}</tr>
+        <tr>
+          <td class="lbl" rowspan="7"><input type="text" id="b${n}-name-${offset}" placeholder="공간명" style="font-weight:700;text-align:left;min-width:60px"/></td>
+          <th class="light">청소년</th>${row('청소년','bt')}
+        </tr>
+        <tr><th class="light">청소년 외</th>${row('청소년 외','be')}</tr>
+        <tr><td class="lbl" colspan="2">소계</td>${sumRow()}</tr>
+        <tr><td class="lbl" colspan="2">합계</td>${totRow()}</tr>
+        <tr><td class="lbl" colspan="2">운영일수</td>${opRow()}</tr>
+      </table></div>`;
+  };
+  return half('◎ 상반기 (1~6월)', MONTHS.slice(0,6), 0) + half('◎ 하반기 (7~12월)', MONTHS.slice(6), 6);
+}
+
+// ── 타입 C: 시설대관형 ────────────────────────────────────────
+function buildTypeC(n) {
+  const quarter = (label, months, offset) => {
+    const mCols = months.map(m=>`<th colspan="4">${m}</th>`).join('');
+    const sub2 = months.map(()=>'<th colspan="2" class="light">청소년</th><th colspan="2" class="sub">청소년 외</th>').join('');
+    const mf4 = months.map(()=>'<th class="light">남</th><th class="light">여</th><th class="sub">남</th><th class="sub">여</th>').join('');
+    const row4 = (pfx,lbl) => `<tr><td class="lbl">${lbl}</td>${months.map((_,i)=>`
+      <td><input type="text" id="${pfx}${n}-${offset+i}-tm" placeholder="-"/></td>
+      <td><input type="text" id="${pfx}${n}-${offset+i}-tf" placeholder="-"/></td>
+      <td><input type="text" id="${pfx}${n}-${offset+i}-em" placeholder="0"/></td>
+      <td><input type="text" id="${pfx}${n}-${offset+i}-ef" placeholder="0"/></td>`).join('')}</tr>`;
+    const sumRow = () => `<tr><td class="lbl">소계</td>${months.map((_,i)=>`
+      <td class="auto">-</td><td class="auto">-</td>
+      <td class="auto" id="csem-${n}-${offset+i}">-</td>
+      <td class="auto" id="csef-${n}-${offset+i}">-</td>`).join('')}</tr>`;
+    const totRow = () => `<tr><td class="lbl">합계</td>${months.map((_,i)=>`
+      <td class="auto" colspan="4" id="ctot-${n}-${offset+i}">-</td>`).join('')}</tr>`;
+    return `
+      <p class="half-label">${label}</p>
+      <div style="overflow-x:auto"><table class="tbl">
+        <tr><th rowspan="3">구분</th>${mCols}</tr>
+        <tr>${sub2}</tr>
+        <tr>${mf4}</tr>
+        ${row4('cp','유료대관')}
+        ${row4('cf','무료대관')}
+        ${sumRow()}
+        ${totRow()}
+      </table></div>`;
+  };
+  return `<div class="form-row single" style="margin-bottom:10px"><div class="form-group">
+    <label>시설명</label><input type="text" id="c${n}-name" placeholder="예: 시설대관"/>
+  </div></div>` +
+  quarter('◎ 1~3월', MONTHS.slice(0,3), 0) +
+  quarter('◎ 4~6월', MONTHS.slice(3,6), 3) +
+  quarter('◎ 7~9월', MONTHS.slice(6,9), 6) +
+  quarter('◎ 10~12월', MONTHS.slice(9,12), 9);
+}
+
+// ── 헬퍼 ──────────────────────────────────────────────────────
+function g(id){ return document.getElementById(id); }
+function v(id){ return (g(id)?.value||'').trim(); }
+function rmEl(id){ g(id)?.remove(); }
+
+// ── 데이터 수집 ───────────────────────────────────────────────
+function collectData() {
+  const works = type => {
+    const arr = [];
+    for(let i=1;i<=wc[type];i++){
+      if(!g(`${type}-work-${i}`)) continue;
+      const title = v(`${type}-title-${i}`);
+      if(!title) continue;
+      arr.push({title, sub:v(`${type}-sub-${i}`), datetime:v(`${type}-datetime-${i}`),
+        target:v(`${type}-target-${i}`), content:v(`${type}-content-${i}`), etc:v(`${type}-etc-${i}`)});
+    }
+    return arr;
+  };
+
+  const spaces = [];
+  for(let i=1;i<=sc;i++){
+    if(!g(`space-${i}`)) continue;
+    const type = v(`stype-${i}`) || 'A';
+    if(type==='A'){
+      const name = v(`a${i}-name-0`) || v(`a${i}-name-6`) || '';
+      const months = Array.from({length:12},(_,m)=>({
+        male:v(`a${i}-${m}-m`), female:v(`a${i}-${m}-f`), ops:v(`aop${i}-${m}`)
+      }));
+      spaces.push({type:'A', name, months});
+    } else if(type==='B'){
+      const name = v(`b${i}-name-0`) || v(`b${i}-name-6`) || '';
+      const months = Array.from({length:12},(_,m)=>({
+        teen_m:v(`bt${i}-${m}-m`), teen_f:v(`bt${i}-${m}-f`),
+        ext_m: v(`be${i}-${m}-m`), ext_f: v(`be${i}-${m}-f`),
+        ops:   v(`bop${i}-${m}`)
+      }));
+      spaces.push({type:'B', name, months});
+    } else {
+      const name = v(`c${i}-name`);
+      const months = Array.from({length:12},(_,m)=>({
+        paid_tm:v(`cp${i}-${m}-tm`), paid_tf:v(`cp${i}-${m}-tf`),
+        paid_em:v(`cp${i}-${m}-em`), paid_ef:v(`cp${i}-${m}-ef`),
+        free_tm:v(`cf${i}-${m}-tm`), free_tf:v(`cf${i}-${m}-tf`),
+        free_em:v(`cf${i}-${m}-em`), free_ef:v(`cf${i}-${m}-ef`)
+      }));
+      spaces.push({type:'C', name, months});
+    }
+  }
+
+  return {
+    dept:v('dept'), month:v('month'), author:v('author'), writeDate:v('write-date'),
+    totalUsers:v('total-users'),
+    coreWorks:works('core'), orgWorks:works('org'), bizWorks:works('biz'),
+    spaces
+  };
+}
+
+// ── HWPX 다운로드 ─────────────────────────────────────────────
+async function downloadHWPX() {
+  const d = collectData();
+  if(!d.dept){ showToast('기관명을 입력해주세요',true); return; }
+  if(!d.month){ showToast('보고 월을 선택해주세요',true); return; }
+  showToast('HWPX 생성 중...');
+
+  let headerXML;
+  try {
+    const res = await fetch('hwpx-header.xml');
+    if(!res.ok) throw new Error('파일 없음');
+    headerXML = await res.text();
+  } catch(e) {
+    showToast('hwpx-header.xml 파일이 같은 폴더에 있어야 합니다',true); return;
+  }
+
+  try {
+    const zip = new JSZip();
+    zip.file('mimetype','application/hwp+zip',{compression:'STORE'});
+    zip.file('version.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" tagetApplication="WORDPROCESSOR" major="5" minor="1" micro="1" buildNumber="0" os="1" xmlVersion="1.5" application="Hancom Office Hangul" appVersion="12, 0, 0, 4547 WIN32LEWindows_10"/>`);
+    zip.file('settings.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><ha:HWPApplicationSetting xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0"><ha:CaretPosition listIDRef="0" paraIDRef="0" pos="0"/></ha:HWPApplicationSetting>`);
+    zip.file('META-INF/container.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><ocf:container xmlns:ocf="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf"><ocf:rootfiles><ocf:rootfile full-path="Contents/content.hpf" media-type="application/hwpml-package+xml"/><ocf:rootfile full-path="Preview/PrvText.txt" media-type="text/plain"/><ocf:rootfile full-path="META-INF/container.rdf" media-type="application/rdf+xml"/></ocf:rootfiles></ocf:container>`);
+    zip.file('META-INF/manifest.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><odf:manifest xmlns:odf="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>`);
+    zip.file('META-INF/container.rdf', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about=""><ns0:hasPart xmlns:ns0="http://www.hancom.co.kr/hwpml/2016/meta/pkg#" rdf:resource="Contents/header.xml"/></rdf:Description><rdf:Description rdf:about="Contents/header.xml"><rdf:type rdf:resource="http://www.hancom.co.kr/hwpml/2016/meta/pkg#HeaderFile"/></rdf:Description><rdf:Description rdf:about=""><ns0:hasPart xmlns:ns0="http://www.hancom.co.kr/hwpml/2016/meta/pkg#" rdf:resource="Contents/section0.xml"/></rdf:Description><rdf:Description rdf:about="Contents/section0.xml"><rdf:type rdf:resource="http://www.hancom.co.kr/hwpml/2016/meta/pkg#SectionFile"/></rdf:Description><rdf:Description rdf:about=""><rdf:type rdf:resource="http://www.hancom.co.kr/hwpml/2016/meta/pkg#Document"/></rdf:Description></rdf:RDF>`);
+    zip.file('Preview/PrvText.txt', `<${d.month}월 월간업무보고> <${d.dept}>`);
+    zip.file('Contents/content.hpf', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><opf:package xmlns:opf="http://www.idpf.org/2007/opf/" xmlns:dc="http://purl.org/dc/elements/1.1/" version="" unique-identifier="" id=""><opf:metadata><opf:title>${esc(d.month)}월 월간업무보고 - ${esc(d.dept)}</opf:title><opf:language>ko</opf:language></opf:metadata><opf:manifest><opf:item id="header" href="Contents/header.xml" media-type="application/xml"/><opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/><opf:item id="settings" href="settings.xml" media-type="application/xml"/></opf:manifest><opf:spine><opf:itemref idref="header" linear="yes"/><opf:itemref idref="section0" linear="yes"/></opf:spine></opf:package>`);
+    zip.file('Contents/header.xml', headerXML);
+    zip.file('Contents/section0.xml', buildSection(d));
+
+    const blob = await zip.generateAsync({type:'blob', mimeType:'application/hwp+zip'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href=url; a.download=`${d.month}월_월간업무보고_${d.dept}.hwpx`;
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); },1000);
+    showToast('✅ 다운로드 완료!');
+  } catch(e) { showToast('오류: '+e.message,true); console.error(e); }
+}
+
+// ── XML 빌더 ──────────────────────────────────────────────────
+function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') }
+let _pid = 2000000000;
+function pid(){ return ++_pid; }
+
+const S = {
+  SECPR:   {p:2, c:14}, EMPTY_SM:{p:20,c:22}, EMPTY:{p:20,c:14},
+  TITLE:   {p:56,c:26}, DEPT:    {p:2, c:14}, SECTION:{p:57,c:40},
+  HEADLINE:{p:20,c:16}, BIZ_HEAD:{p:21,c:16}, BIZ_SUB:{p:66,c:29},
+  SUB:     {p:73,c:52}, DATETIME:{p:58,c:27}, TARGET: {p:59,c:27},
+  CONTENT: {p:60,c:27}, ETC:     {p:59,c:27}, BODY:   {p:50,c:27},
+  TH:      {p:79,c:69}, TD:      {p:79,c:70}, TDTINY: {p:79,c:80},
+};
+
+const SEC_PR = `<hp:secPr id="" textDirection="HORIZONTAL" spaceColumns="1134" tabStop="8000" tabStopVal="4000" tabStopUnit="HWPUNIT" outlineShapeIDRef="1" memoShapeIDRef="0" textVerticalWidthHead="0" masterPageCnt="0"><hp:grid lineGrid="0" charGrid="0" wonggojiFormat="0"/><hp:startNum pageStartsOn="BOTH" page="0" pic="0" tbl="0" equation="0"/><hp:visibility hideFirstHeader="0" hideFirstFooter="0" hideFirstMasterPage="0" border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" showLineNumber="0"/><hp:lineNumberShape restartType="0" countBy="0" distance="0" startNumber="0"/><hp:pagePr landscape="WIDELY" width="59528" height="84188" gutterType="LEFT_ONLY"><hp:margin header="2834" footer="2834" gutter="0" left="5669" right="5669" top="4251" bottom="4251"/></hp:pagePr><hp:footNotePr><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/><hp:noteLine length="-1" type="SOLID" width="0.1 mm" color="#000000"/><hp:noteSpacing betweenNotes="850" belowLine="567" aboveLine="567"/><hp:numbering type="CONTINUOUS" newNum="1"/><hp:placement place="EACH_COLUMN" beneathText="0"/></hp:footNotePr><hp:endNotePr><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/><hp:noteLine length="-1" type="SOLID" width="0.1 mm" color="#000000"/><hp:noteSpacing betweenNotes="850" belowLine="567" aboveLine="567"/><hp:numbering type="CONTINUOUS" newNum="1"/><hp:placement place="END_OF_DOCUMENT" beneathText="0"/></hp:endNotePr><hp:pageBorderFill type="BOTH" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill><hp:pageBorderFill type="EVEN" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill><hp:pageBorderFill type="ODD" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill></hp:secPr><hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="1" sameSz="1" sameGap="0"/></hp:ctrl>`;
+
+function para(text, st, extra='') {
+  const id = pid();
+  if(!text && !extra)
+    return `<hp:p id="${id}" paraPrIDRef="${st.p}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${st.c}"/></hp:p>`;
+  return `<hp:p id="${id}" paraPrIDRef="${st.p}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${st.c}">${extra}<hp:t>${esc(text)}</hp:t></hp:run></hp:p>`;
+}
+
+// 셀 생성
+function cell(text, col, row, cs, rs, cw, rh, bf, st, va='CENTER') {
+  const id = pid();
+  const p = (text!==null)
+    ? `<hp:p id="${id}" paraPrIDRef="${st.p}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${st.c}"><hp:t>${esc(String(text??''))}</hp:t></hp:run></hp:p>`
+    : `<hp:p id="${id}" paraPrIDRef="${st.p}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${st.c}"/></hp:p>`;
+  return `<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="${bf}"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="${va}" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${p}</hp:subList><hp:cellAddr colAddr="${col}" rowAddr="${row}"/><hp:cellSpan colSpan="${cs}" rowSpan="${rs}"/><hp:cellSz width="${cw}" height="${rh}"/><hp:cellMargin left="141" right="141" top="141" bottom="141"/></hp:tc>`;
+}
+
+function tbl(rows, rowCnt, colCnt, totalW, totalH) {
+  return `<hp:tbl id="${pid()}" zOrder="1" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" rowCnt="${rowCnt}" colCnt="${colCnt}" cellSpacing="0" borderFillIDRef="3" noAdjust="0"><hp:sz width="${totalW}" widthRelTo="ABSOLUTE" height="${totalH}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="141" right="141" top="141" bottom="141"/><hp:inMargin left="141" right="141" top="0" bottom="0"/>${rows}</hp:tbl>`;
+}
+
+// ── 표 타입 A: 일반형 ─────────────────────────────────────────
+function xmlTableA(name, months12) {
+  const WN=2192, WI=6313, WM=3297, H=1282, BH=42, BD=44;
+  const colCnt = 2 + 12; // 공간명+항목 + 남여×6
+  const totalW = WN + WI + WM*2*6;
+
+  const mkHalf = (halfMs, offset, rBase) => {
+    let rows = '';
+    // 헤더 행 1
+    rows += `<hp:tr>${cell(name,0,rBase,1,5,WN,H*5,BD,S.TDTINY)}${cell('항목',1,rBase,1,2,WI,H*2,BH,S.TH)}`;
+    halfMs.forEach((_,i) => rows += cell(MONTHS[offset+i],2+i*2,rBase,2,1,WM*2,H,BH,S.TH));
+    rows += `</hp:tr>`;
+    // 헤더 행 2: 남/여
+    rows += `<hp:tr>`;
+    halfMs.forEach((_,i) => { rows += cell('남',2+i*2,rBase+1,1,1,WM,H,BH,S.TH); rows += cell('여',3+i*2,rBase+1,1,1,WM,H,BH,S.TH); });
+    rows += `</hp:tr>`;
+    // 인원(명) 행
+    rows += `<hp:tr>${cell('인원(명)',1,rBase+2,1,2,WI,H*2,BD,S.TD)}`;
+    halfMs.forEach((_,i) => {
+      const m = months12[offset+i];
+      rows += cell(m?.male||'',2+i*2,rBase+2,1,1,WM,H,BD,S.TD);
+      rows += cell(m?.female||'',3+i*2,rBase+2,1,1,WM,H,BD,S.TD);
+    });
+    rows += `</hp:tr>`;
+    // 소계 행
+    rows += `<hp:tr>`;
+    halfMs.forEach((_,i) => {
+      const m = months12[offset+i];
+      const s = (parseInt(m?.male)||0)+(parseInt(m?.female)||0);
+      rows += cell(s||'',2+i*2,rBase+3,2,1,WM*2,H,BD,S.TD);
+    });
+    rows += `</hp:tr>`;
+    // 운영일수 행
+    rows += `<hp:tr>${cell('운영일수(일)',1,rBase+4,1,1,WI,H,BD,S.TD)}`;
+    halfMs.forEach((_,i) => rows += cell(months12[offset+i]?.ops||'',2+i*2,rBase+4,2,1,WM*2,H,BD,S.TD));
+    rows += `</hp:tr>`;
+    return rows;
+  };
+
+  const r = mkHalf(MONTHS.slice(0,6),0,0) + mkHalf(MONTHS.slice(6),6,5);
+  return tbl(r, 10, colCnt, totalW, H*10);
+}
+
+// ── 표 타입 B: 청소년구분형 ───────────────────────────────────
+function xmlTableB(name, months12) {
+  const WN=2192, WI=3000, WC=3500, WM=2748, H=1282, BH=42, BD=44;
+  const colCnt = 3 + 12;
+  const totalW = WN + WI + WC + WM*2*6;
+
+  const mkHalf = (halfMs, offset, rBase) => {
+    let rows = '';
+    rows += `<hp:tr>${cell(name,0,rBase,1,7,WN,H*7,BD,S.TDTINY)}${cell('인원(명)',1,rBase,1,3,WI,H*3,BH,S.TH)}${cell('구분',2,rBase,1,2,WC,H*2,BH,S.TH)}`;
+    halfMs.forEach((_,i) => rows += cell(MONTHS[offset+i],3+i*2,rBase,2,1,WM*2,H,BH,S.TH));
+    rows += `</hp:tr><hp:tr>`;
+    halfMs.forEach((_,i)=>{ rows+=cell('남',3+i*2,rBase+1,1,1,WM,H,BH,S.TH); rows+=cell('여',4+i*2,rBase+1,1,1,WM,H,BH,S.TH); });
+    rows += `</hp:tr><hp:tr>${cell('청소년',2,rBase+2,1,1,WC,H,BD,S.TD)}`;
+    halfMs.forEach((_,i)=>{ const m=months12[offset+i]; rows+=cell(m?.teen_m||'',3+i*2,rBase+2,1,1,WM,H,BD,S.TD); rows+=cell(m?.teen_f||'',4+i*2,rBase+2,1,1,WM,H,BD,S.TD); });
+    rows += `</hp:tr><hp:tr>${cell('청소년 외',2,rBase+3,1,1,WC,H,BD,S.TD)}`;
+    halfMs.forEach((_,i)=>{ const m=months12[offset+i]; rows+=cell(m?.ext_m||'',3+i*2,rBase+3,1,1,WM,H,BD,S.TD); rows+=cell(m?.ext_f||'',4+i*2,rBase+3,1,1,WM,H,BD,S.TD); });
+    rows += `</hp:tr><hp:tr>${cell('소계',2,rBase+4,1,1,WC,H,BD,S.TD)}`;
+    halfMs.forEach((_,i)=>{
+      const m=months12[offset+i];
+      rows+=cell((parseInt(m?.teen_m)||0)+(parseInt(m?.ext_m)||0)||'',3+i*2,rBase+4,1,1,WM,H,BD,S.TD);
+      rows+=cell((parseInt(m?.teen_f)||0)+(parseInt(m?.ext_f)||0)||'',4+i*2,rBase+4,1,1,WM,H,BD,S.TD);
+    });
+    rows += `</hp:tr><hp:tr>${cell('합계',1,rBase+5,2,1,WI+WC,H,BD,S.TD)}`;
+    halfMs.forEach((_,i)=>{ const m=months12[offset+i]; const t=(parseInt(m?.teen_m)||0)+(parseInt(m?.teen_f)||0)+(parseInt(m?.ext_m)||0)+(parseInt(m?.ext_f)||0); rows+=cell(t||'',3+i*2,rBase+5,2,1,WM*2,H,BD,S.TD); });
+    rows += `</hp:tr><hp:tr>${cell('운영일수',1,rBase+6,2,1,WI+WC,H,BD,S.TD)}`;
+    halfMs.forEach((_,i)=>rows+=cell(months12[offset+i]?.ops||'',3+i*2,rBase+6,2,1,WM*2,H,BD,S.TD));
+    rows += `</hp:tr>`;
+    return rows;
+  };
+
+  const r = mkHalf(MONTHS.slice(0,6),0,0) + mkHalf(MONTHS.slice(6),6,7);
+  return tbl(r, 14, colCnt, totalW, H*14);
+}
+
+// ── 표 타입 C: 시설대관형 ─────────────────────────────────────
+function xmlTableC(name, months12) {
+  const WC=4000, WM=2500, H=1282, BH=42, BD=44;
+
+  const mkQ = (qMs, offset) => {
+    const colCnt = 1 + qMs.length*4;
+    const totalW = WC + WM*4*qMs.length;
+    let rows = '';
+    rows += `<hp:tr>${cell('구분',0,0,1,3,WC,H*3,BH,S.TH)}`;
+    qMs.forEach((_,i)=>rows+=cell(MONTHS[offset+i],1+i*4,0,4,1,WM*4,H,BH,S.TH));
+    rows += `</hp:tr><hp:tr>`;
+    qMs.forEach((_,i)=>{ rows+=cell('청소년',1+i*4,1,2,1,WM*2,H,BH,S.TH); rows+=cell('청소년 외',3+i*4,1,2,1,WM*2,H,BH,S.TH); });
+    rows += `</hp:tr><hp:tr>`;
+    qMs.forEach((_,i)=>{ rows+=cell('남',1+i*4,2,1,1,WM,H,BH,S.TH); rows+=cell('여',2+i*4,2,1,1,WM,H,BH,S.TH); rows+=cell('남',3+i*4,2,1,1,WM,H,BH,S.TH); rows+=cell('여',4+i*4,2,1,1,WM,H,BH,S.TH); });
+    rows += `</hp:tr><hp:tr>${cell('유료대관',0,3,1,1,WC,H,BD,S.TD)}`;
+    qMs.forEach((_,i)=>{ const m=months12[offset+i]; rows+=cell(m?.paid_tm||'-',1+i*4,3,1,1,WM,H,BD,S.TD); rows+=cell(m?.paid_tf||'-',2+i*4,3,1,1,WM,H,BD,S.TD); rows+=cell(m?.paid_em||'',3+i*4,3,1,1,WM,H,BD,S.TD); rows+=cell(m?.paid_ef||'',4+i*4,3,1,1,WM,H,BD,S.TD); });
+    rows += `</hp:tr><hp:tr>${cell('무료대관',0,4,1,1,WC,H,BD,S.TD)}`;
+    qMs.forEach((_,i)=>{ const m=months12[offset+i]; rows+=cell(m?.free_tm||'-',1+i*4,4,1,1,WM,H,BD,S.TD); rows+=cell(m?.free_tf||'-',2+i*4,4,1,1,WM,H,BD,S.TD); rows+=cell(m?.free_em||'',3+i*4,4,1,1,WM,H,BD,S.TD); rows+=cell(m?.free_ef||'',4+i*4,4,1,1,WM,H,BD,S.TD); });
+    rows += `</hp:tr><hp:tr>${cell('소계',0,5,1,1,WC,H,BD,S.TD)}`;
+    qMs.forEach((_,i)=>{ const m=months12[offset+i]; rows+=cell('-',1+i*4,5,1,1,WM,H,BD,S.TD); rows+=cell('-',2+i*4,5,1,1,WM,H,BD,S.TD); rows+=cell((parseInt(m?.paid_em)||0)+(parseInt(m?.free_em)||0)||'',3+i*4,5,1,1,WM,H,BD,S.TD); rows+=cell((parseInt(m?.paid_ef)||0)+(parseInt(m?.free_ef)||0)||'',4+i*4,5,1,1,WM,H,BD,S.TD); });
+    rows += `</hp:tr><hp:tr>${cell('합계',0,6,1,1,WC,H,BD,S.TD)}`;
+    qMs.forEach((_,i)=>{ const m=months12[offset+i]; const t=(parseInt(m?.paid_em)||0)+(parseInt(m?.paid_ef)||0)+(parseInt(m?.free_em)||0)+(parseInt(m?.free_ef)||0); rows+=cell(t||'',1+i*4,6,4,1,WM*4,H,BD,S.TD); });
+    rows += `</hp:tr>`;
+    return tbl(rows, 7, colCnt, totalW, H*7);
+  };
+
+  return [
+    mkQ(MONTHS.slice(0,3),0), para('',S.EMPTY),
+    mkQ(MONTHS.slice(3,6),3), para('',S.EMPTY),
+    mkQ(MONTHS.slice(6,9),6), para('',S.EMPTY),
+    mkQ(MONTHS.slice(9,12),9)
+  ].join('');
+}
+
+// ── 본문 XML ──────────────────────────────────────────────────
+function buildSection(d) {
+  _pid = 2000000000;
+  let body = '';
+
+  body += para('',S.SECPR,SEC_PR);
+  body += para('',S.EMPTY_SM);
+  body += para('',S.EMPTY);
+  body += para(`<${d.month}월 월간업무보고>`,S.TITLE);
+  body += para('',S.EMPTY);
+  body += para(d.dept,S.DEPT);
+
+  const CIRCLE=['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩'];
+  const KA=['가','나','다','라','마','바','사','아','자','차'];
+
+  const renderWorks = (works, isBiz) => {
+    let out='';
+    if(isBiz && works.length>1){
+      works.forEach((w,i)=>{
+        out+=para(`${KA[i]}. ${w.title}`,S.BIZ_SUB);
+        if(w.sub)      out+=para(`  ➲ ${w.sub}`,S.SUB);
+        if(w.datetime) out+=para(` 〇 일시/장소: ${w.datetime}`,S.BODY);
+        if(w.target)   out+=para(` 〇 대\u00a0\u00a0\u00a0\u00a0상: ${w.target}`,S.BODY);
+        if(w.content)  out+=para(` 〇 주요내용: ${w.content}`,S.BODY);
+        if(w.etc)      out+=para(` 〇 ${w.etc}`,S.BODY);
+        out+=para('',S.EMPTY);
+      });
+    } else {
+      works.forEach((w,i)=>{
+        const num=CIRCLE[i]||`(${i+1})`;
+        out+=para(`${num} ${w.title}`,isBiz?S.BIZ_HEAD:S.HEADLINE);
+        if(w.sub)      out+=para(`  ➲ ${w.sub}`,S.SUB);
+        if(w.datetime) out+=para(` 〇 일시/장소: ${w.datetime}`,S.DATETIME);
+        if(w.target)   out+=para(` 〇 대\u00a0\u00a0\u00a0\u00a0상: ${w.target}`,S.TARGET);
+        if(w.content)  out+=para(` 〇 주요내용: ${w.content}`,S.CONTENT);
+        if(w.etc)      out+=para(` 〇 ${w.etc}`,S.ETC);
+        out+=para('',S.EMPTY);
+      });
+    }
+    return out;
+  };
+
+  if(d.coreWorks.length){ body+=para('□ 월간 핵심 주요업무',S.SECTION); body+=renderWorks(d.coreWorks,false); }
+  if(d.orgWorks.length){  body+=para('□ 기관운영',S.SECTION);           body+=renderWorks(d.orgWorks,false);  }
+  if(d.bizWorks.length){  body+=para('□ 사업운영',S.SECTION);           body+=renderWorks(d.bizWorks,true);   }
+
+  if(d.spaces.length){
+    const lbl = d.totalUsers ? `(${d.totalUsers})` : '';
+    body += para(`□ 공간 이용실적 ${lbl}`.trim(), S.SECTION);
+    d.spaces.forEach(sp => {
+      body += para('',S.EMPTY);
+      if(sp.type==='A') body += xmlTableA(sp.name, sp.months);
+      else if(sp.type==='B') body += xmlTableB(sp.name, sp.months);
+      else body += xmlTableC(sp.name, sp.months);
+      body += para('',S.EMPTY);
+    });
+  }
+
+  if(d.author||d.writeDate) body+=para(`작성자: ${d.author}　　${d.writeDate}`,S.BODY);
+
+  const NS=`xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hp10="http://www.hancom.co.kr/hwpml/2016/paragraph" xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hhs="http://www.hancom.co.kr/hwpml/2011/history" xmlns:hm="http://www.hancom.co.kr/hwpml/2011/master-page" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf/" xmlns:ooxmlchart="http://www.hancom.co.kr/hwpml/2016/ooxmlchart" xmlns:hwpunitchar="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar" xmlns:epub="http://www.idpf.org/2007/ops" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0"`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><hs:sec ${NS}>${body}</hs:sec>`;
+}
+
+// ── 알림 + 초기화 ─────────────────────────────────────────────
+function showToast(msg,isErr=false){
+  const t=g('toast'); t.textContent=msg; t.style.background=isErr?'var(--danger)':'var(--success)';
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+window.addEventListener('load',()=>{
+  addWork('core'); addWork('org'); addSpace();
+  const now=new Date();
+  g('write-date').value=`${now.getFullYear()}. ${now.getMonth()+1}. ${now.getDate()}.`;
+});
+</script>
+</body>
+</html>
